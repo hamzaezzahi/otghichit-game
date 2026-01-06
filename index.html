@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لعبة القفز – نسخة محسّنة</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family: Arial; }
+body { background: #222; display: flex; justify-content:center; align-items:center; height:100vh; }
+#game { position: relative; width:360px; height:500px; background: linear-gradient(#87ceeb,#eaf9ff); overflow:hidden; border-radius:15px; border:3px solid #000; }
+#ground { position:absolute; bottom:0; width:100%; height:80px; background:#4caf50; z-index:1; }
+#player { position:absolute; bottom:80px; left:40px; width:60px; height:60px; object-fit:contain; z-index:5; transition: bottom 0.02s linear; }
+.obstacle { position:absolute; bottom:80px; width:40px; height:45px; background:transparent; z-index:3; }
+#score { position:absolute; top:10px; left:10px; font-size:20px; font-weight:bold; z-index:10; color:#000; }
+#controls { position:absolute; bottom:10px; width:100%; display:flex; justify-content:center; gap:10px; z-index:10; }
+button { padding:12px 20px; font-size:16px; border-radius:10px; border:none; background:#ff9800; cursor:pointer; }
+#uploads { position:absolute; top:10px; right:10px; z-index:10; display:flex; flex-direction:column; gap:5px; }
+#gameOver { position:absolute; inset:0; background: rgba(0,0,0,0.7); display:none; justify-content:center; align-items:center; flex-direction:column; color:white; z-index:20; }
+</style>
+</head>
+
+<body>
+<div id="game">
+  <div id="score">0</div>
+
+  <!-- رفع الصور -->
+  <div id="uploads">
+    <label>صورة اللاعب: <input type="file" id="playerImageInput" accept="image/*"></label>
+    <label>صورة الحاجز: <input type="file" id="obstacleImageInput" accept="image/*"></label>
+  </div>
+
+  <!-- اللاعب -->
+  <img id="player" src="WhatsApp Image 2026-01-05 at 6.52.18 PM.png" alt="player">
+
+  <div id="ground"></div>
+
+  <div id="controls">
+    <button id="jumpBtn">قفز</button>
+  </div>
+
+  <div id="gameOver">
+    <h2>انتهت اللعبة</h2>
+    <p id="finalScore"></p>
+    <button onclick="location.reload()">إعادة اللعب</button>
+  </div>
+</div>
+
+<script>
+const player = document.getElementById("player");
+const jumpBtn = document.getElementById("jumpBtn");
+const scoreText = document.getElementById("score");
+const game = document.getElementById("game");
+const gameOver = document.getElementById("gameOver");
+const finalScore = document.getElementById("finalScore");
+
+const playerImageInput = document.getElementById("playerImageInput");
+const obstacleImageInput = document.getElementById("obstacleImageInput");
+
+/* 🔴 مكان وضع رابط الحاجز الافتراضي */
+let obstacleImgSrc = "pngtree-road-barrier-png-image_12497088 (1).png"; // ضع رابط صورة الحاجز هنا
+
+let velocity = 0;
+let gravity = 0.8;
+let jumpPower = 16;
+let isJumping = false;
+let running = true;
+let score = 0;
+let obstacles = [];
+
+/* رفع صورة اللاعب */
+playerImageInput.addEventListener("change", () => {
+  const file = playerImageInput.files[0];
+  if(!file) return;
+  player.src = URL.createObjectURL(file);
+});
+
+/* رفع صورة الحاجز */
+obstacleImageInput.addEventListener("change", () => {
+  const file = obstacleImageInput.files[0];
+  if(!file) return;
+  obstacleImgSrc = URL.createObjectURL(file);
+});
+
+/* القفز */
+function jump() {
+  if(isJumping || !running) return;
+  velocity = jumpPower;
+  isJumping = true;
+}
+
+jumpBtn.addEventListener("click", jump);
+jumpBtn.addEventListener("touchstart", jump);
+document.addEventListener("keydown", e => { if(e.code==="Space") jump(); });
+
+/* تحديث اللاعب */
+function updatePlayer() {
+  velocity -= gravity;
+  let bottom = parseFloat(player.style.bottom) || 80;
+  bottom += velocity;
+  if(bottom < 80) { bottom=80; velocity=0; isJumping=false; }
+  player.style.bottom = bottom+"px";
+}
+
+/* إنشاء الحواجز */
+function createObstacle() {
+  if(!running) return;
+  const obs = document.createElement("div");
+  obs.className="obstacle";
+
+  if(obstacleImgSrc){
+    const img = document.createElement("img");
+    img.src=obstacleImgSrc;
+    img.style.width="100%";
+    img.style.height="100%";
+    img.style.objectFit="contain";
+    obs.appendChild(img);
+  } else { obs.style.background="#000"; }
+
+  game.appendChild(obs);
+  let x=360;
+  obstacles.push(obs);
+
+  const move = setInterval(()=>{
+    if(!running){ clearInterval(move); return; }
+    x -= 3.5;
+    obs.style.right=(360-x)+"px";
+
+    const p = player.getBoundingClientRect();
+    const o = obs.getBoundingClientRect();
+
+    // تصادم دقيق
+    if(p.left+10<o.right-10 && p.right-10>o.left+10 && p.bottom-5>o.top && p.top+5<o.bottom){
+      running=false;
+      gameOver.style.display="flex";
+      finalScore.textContent = "نقاطك: "+score;
+      clearInterval(move);
+    }
+
+    if(x<-50){
+      score++;
+      scoreText.textContent=score;
+      obs.remove();
+      clearInterval(move);
+      obstacles = obstacles.filter(ob=>ob!==obs);
+    }
+  }, 20);
+}
+
+/* تحديث اللعبة */
+function gameLoop(){
+  if(running){
+    updatePlayer();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+setInterval(createObstacle, 2000);
+
+</script>
+</body>
+</html>
